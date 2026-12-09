@@ -2,6 +2,16 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); versiones [SemVer](https://semver.org/lang/es/).
 
+## [0.3.8] - 2026-12-09
+
+### Corregido (Android)
+- Las PC vinculadas aparecían siempre como apagadas («fuera de la red») si el teléfono no estaba en su misma Wi‑Fi. Ahora el teléfono le pregunta al relé cuáles están encendidas: «Encendida · por Internet» o «Apagada o con DualScreen cerrado».
+
+### Cambiado (Android)
+- **Inicio** incluye la lista de equipos (se quitó la pestaña Equipos).
+- Los gráficos de transmisión pasaron a la pestaña nueva **Rendimiento**.
+- Se quitó la pestaña **Pantalla**; los ajustes de la PC siguen en el punto de ajustes mientras se ve la pantalla.
+
 ## [0.3.7] - 2026-12-09
 
 ### Añadido

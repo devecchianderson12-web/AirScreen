@@ -76,6 +76,17 @@ jobs:
           npm ci
           nohup npx wrangler dev --port 8787 --ip 127.0.0.1 > wrangler.log 2>&1 &
           for i in $(seq 60); do curl -sf http://127.0.0.1:8787/ && break; sleep 2; done
+      - name: Presence endpoint (which paired PCs are on)
+        run: |
+          R=1111111111111111111111111111111111111111
+          test "$(curl -s http://127.0.0.1:8787/v1/$R/presence)" = '{"pc":false}'
+          node -e '
+            const ws = new WebSocket("ws://127.0.0.1:8787/v1/'$R'?role=pc");
+            ws.onopen = async () => {
+              const t = await (await fetch("http://127.0.0.1:8787/v1/'$R'/presence")).text();
+              if (t !== "{\"pc\":true}") { console.error("presence:", t); process.exit(1); }
+              console.log("presence ok"); process.exit(0);
+            };'
       - name: End-to-end TLS session through the relay
         env:
           DS_TEST_RELAY_URL: ws://127.0.0.1:8787

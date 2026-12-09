@@ -13,8 +13,11 @@
 //
 // Control text messages from the relay: "peer:1" (the other side is connected), "peer:0" (it left).
 // "ping" is answered with "pong" by the runtime without waking the object (keeps the free plan cheap).
+//
+// GET /v1/<room>/presence -> {"pc":true|false}: lets the phone show which paired PCs are on (DualScreen open
+// and connected to the relay) even from another network. Reveals nothing to anyone who doesn't know the room.
 
-const ROOM_RE = /^\/v1\/([0-9a-f]{40})$/;
+const ROOM_RE = /^\/v1\/([0-9a-f]{40})(\/presence)?$/;
 
 export default {
   async fetch(request, env) {
@@ -23,6 +26,7 @@ export default {
       return new Response("dualscreen-relay ok", { headers: { "content-type": "text/plain" } });
     }
     const m = ROOM_RE.exec(url.pathname);
+    if (m && m[2]) return env.ROOMS.get(env.ROOMS.idFromName(m[1])).fetch(request);
     const role = url.searchParams.get("role");
     if (!m || (role !== "pc" && role !== "dev")) return new Response("not found", { status: 404 });
     if (request.headers.get("Upgrade") !== "websocket") return new Response("expected websocket", { status: 426 });
@@ -42,7 +46,13 @@ export class Room {
   }
 
   async fetch(request) {
-    const role = new URL(request.url).searchParams.get("role");
+    const url = new URL(request.url);
+    if (url.pathname.endsWith("/presence")) {
+      return new Response(JSON.stringify({ pc: this.socketsOf("pc").length > 0 }), {
+        headers: { "content-type": "application/json", "cache-control": "no-store" },
+      });
+    }
+    const role = url.searchParams.get("role");
     const other = role === "pc" ? "dev" : "pc";
     // A new connection of the same role replaces the previous one (reconnects, app restarts).
     for (const old of this.socketsOf(role)) {

@@ -32,18 +32,19 @@ import com.dualscreen.app.data.Store
 import com.dualscreen.app.net.Beacons
 import com.dualscreen.app.net.DiscoveredHost
 import com.dualscreen.app.net.PairInfo
+import com.dualscreen.app.net.Presence
 import com.dualscreen.app.net.SeenHost
 import com.dualscreen.app.update.ApkRelease
 import com.dualscreen.app.update.AppUpdater
 import org.json.JSONObject
 
 /**
- * DualScreen for Android, laid out like DualScreen for Windows: Inicio (status + live stats), Equipos (the
- * computers on the network, one tap to connect, no code), Pantalla (the PC's display settings, applied on the PC)
- * and Configuración (sound, stats, updates).
+ * DualScreen for Android: Inicio (status + the linked/nearby computers, one tap to connect, no code),
+ * Rendimiento (live stream stats) and Configuración (sound, control, updates). The PC's display settings are in
+ * the ajustes dot while the screen is showing.
  */
 class MainActivity : Activity() {
-    private enum class Page { HOME, DEVICES, DISPLAY, SETTINGS }
+    private enum class Page { HOME, STATS, SETTINGS }
 
     private lateinit var store: Store
     private lateinit var scroll: ScrollView
@@ -123,8 +124,7 @@ class MainActivity : Activity() {
         navBar.removeAllViews()
         val items = listOf(
             Triple(Page.HOME, R.drawable.ic_nav_home, "Inicio"),
-            Triple(Page.DEVICES, R.drawable.ic_nav_devices, "Equipos"),
-            Triple(Page.DISPLAY, R.drawable.ic_nav_display, "Pantalla"),
+            Triple(Page.STATS, R.drawable.ic_nav_stats, "Rendimiento"),
             Triple(Page.SETTINGS, R.drawable.ic_nav_settings, "Configuración"),
         )
         for ((p, icon, label) in items) {
@@ -165,6 +165,7 @@ class MainActivity : Activity() {
         Beacons.addListener(beaconListener)
         Beacons.start(this)
         lastSignature = ""
+        Presence.refresh(store, force = true) { scheduleRender() }
         render()
         tick.run()
     }
@@ -178,6 +179,7 @@ class MainActivity : Activity() {
     }
 
     private val tick: Runnable = Runnable {
+        if (page == Page.HOME) Presence.refresh(store) { scheduleRender() }
         render()
         pageBox.postDelayed(tick, 2000)
     }
@@ -201,8 +203,10 @@ class MainActivity : Activity() {
         val seen = Beacons.current()
         val target = saved.firstOrNull { h -> seen.any { it.hostId == h.hostId } }?.let { Target.Paired(it) }
             ?: seen.singleOrNull()?.let { Target.Lan(it) }
+            ?: saved.firstOrNull { Presence.of(it.hostId) == true }?.let { Target.Paired(it) }
             ?: saved.firstOrNull()?.let { Target.Paired(it) }
-        if (target != null) connect(target) else show(Page.DEVICES)
+        if (target != null) connect(target)
+        else toastDialog("No se encontró ninguna computadora. Abrí DualScreen en la PC y escaneá su código QR.")
     }
 
     private fun startScan() {
@@ -260,9 +264,8 @@ class MainActivity : Activity() {
         val y = scroll.scrollY
         pageBox.removeAllViews()
         when (page) {
-            Page.HOME -> buildHome()
-            Page.DEVICES -> buildDevices()
-            Page.DISPLAY -> buildDisplay()
+            Page.HOME -> { buildHome(); buildDevices() }
+            Page.STATS -> buildStats()
             Page.SETTINGS -> buildSettings()
         }
         scroll.post { scroll.scrollTo(0, y) }
@@ -271,10 +274,10 @@ class MainActivity : Activity() {
     private fun signature(): String {
         val base = "${page}|${StreamHub.state}|${StreamHub.message}|${StreamHub.hostName}|${pendingRelease?.version}|$updateText|$updateBusy"
         return when (page) {
-            Page.HOME -> base + "|${StreamHub.config?.width}x${StreamHub.config?.height}|${"%.0f".format(StreamHub.fps)}|" +
+            Page.HOME -> base + "|" + Beacons.current().joinToString { it.hostId + it.name } + "|" + store.hosts().joinToString { it.hostId + it.name } +
+                "|" + Presence.signature()
+            Page.STATS -> base + "|${StreamHub.config?.width}x${StreamHub.config?.height}|${"%.0f".format(StreamHub.fps)}|" +
                 "${StreamHub.latencyMs.toInt()}|${(StreamHub.recvKbps / 500).toInt()}|${StreamHub.hostState?.optString("quality")}"
-            Page.DEVICES -> base + "|" + Beacons.current().joinToString { it.hostId + it.name } + "|" + store.hosts().joinToString { it.hostId + it.name }
-            Page.DISPLAY -> base + "|" + StreamHub.hostState?.toString()
             Page.SETTINGS -> base + "|${store.audio}|${store.showStats}|${store.controlMode}|${store.stretch}"
         }
     }
@@ -311,7 +314,7 @@ class MainActivity : Activity() {
             LinkState.CONNECTED -> "${StreamHub.hostName} · ${StreamHub.transportDesc}"
             LinkState.CONNECTING -> StreamHub.message
             LinkState.ERROR -> ""
-            else -> "Elegí una computadora en Equipos o tocá Conectar."
+            else -> "Elegí una computadora de la lista o tocá Conectar."
         }).apply { setPadding(0, Ui.dp(context, 4f), 0, 0) })
         if (st == LinkState.ERROR) texts.addView(Ui.caption(this, StreamHub.message, R.color.error).apply { setPadding(0, Ui.dp(context, 4f), 0, 0) })
         top.addView(texts, LinearLayout.LayoutParams(0, -2, 1f))
@@ -327,9 +330,14 @@ class MainActivity : Activity() {
         }
         card.addView(buttons)
         box.addView(card)
+    }
 
-        // Live stats (Windows "Transmisión" grid).
-        box.addView(Ui.subtitle(this, "Transmisión"))
+    /** Live stats (Windows "Transmisión" grid). */
+    private fun buildStats() {
+        val box = pageBox
+        box.addView(Ui.title(this, "Rendimiento"))
+        val st = StreamHub.state
+        if (st != LinkState.CONNECTED) box.addView(Ui.caption(this, "Conectate a una computadora para ver la resolución, la latencia y la velocidad en vivo.").apply { setPadding(Ui.dp(context, 2f), 0, 0, Ui.dp(context, 12f)) })
         val cfg = StreamHub.config
         val connected = st == LinkState.CONNECTED && cfg != null
         val lat = StreamHub.latencyMs
@@ -355,8 +363,8 @@ class MainActivity : Activity() {
 
     private fun buildDevices() {
         val box = pageBox
-        box.addView(Ui.title(this, "Equipos"))
-        box.addView(Ui.caption(this, "Las computadoras con DualScreen abierto en tu red aparecen solas. Tocá una para conectarte, sin código; queda guardada para la próxima.").apply { setPadding(Ui.dp(context, 2f), 0, 0, Ui.dp(context, 12f)) })
+        box.addView(Ui.subtitle(this, "Equipos"))
+        box.addView(Ui.caption(this, "Las computadoras con DualScreen abierto aparecen encendidas, en tu red o por Internet. Tocá una para conectarte, sin código; queda guardada para la próxima.").apply { setPadding(Ui.dp(context, 2f), 0, 0, Ui.dp(context, 12f)) })
 
         val saved = store.hosts()
         val seen = Beacons.current()
@@ -380,7 +388,9 @@ class MainActivity : Activity() {
 
     private fun deviceCard(r: Row): View {
         val connectedHere = StreamHub.isActive && StreamHub.hostName == r.name
-        val online = r.seen != null
+        val inLan = r.seen != null
+        val viaNet = Presence.of(r.hostId)
+        val online = inLan || viaNet == true
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             setBackgroundResource(if (connectedHere) R.drawable.card_selected else R.drawable.card)
@@ -400,9 +410,11 @@ class MainActivity : Activity() {
             addView(Ui.caption(context, when {
                 connectedHere && StreamHub.state == LinkState.CONNECTED -> "Conectado"
                 connectedHere -> "Conectando…"
-                online && r.saved != null -> "Disponible · vinculado"
-                online -> "Disponible en tu red · ${r.seen!!.address}"
-                else -> "Vinculado · fuera de la red"
+                inLan && r.saved != null -> "Encendida · en tu red"
+                inLan -> "Disponible en tu red · ${r.seen!!.address}"
+                viaNet == true -> "Encendida · por Internet"
+                viaNet == false -> "Apagada o con DualScreen cerrado"
+                else -> "Vinculado"
             }))
         })
         card.addView(texts, LinearLayout.LayoutParams(0, -2, 1f))
@@ -433,24 +445,6 @@ class MainActivity : Activity() {
             true
         }
         pm.show()
-    }
-
-    private fun buildDisplay() {
-        val box = pageBox
-        box.addView(Ui.title(this, "Pantalla"))
-        val st = StreamHub.hostState
-        if (StreamHub.state != LinkState.CONNECTED || st == null) {
-            box.addView(Ui.card(this).apply {
-                addView(Ui.body(this@MainActivity, if (StreamHub.state == LinkState.CONNECTED) "Esta PC tiene una versión de DualScreen sin ajustes remotos" else "Conectate a una computadora"))
-                addView(Ui.caption(this@MainActivity, if (StreamHub.state == LinkState.CONNECTED) "Actualizá DualScreen en la PC para cambiar el modo y la calidad desde el teléfono."
-                    else "Acá elegís pantalla extendida o espejo, el monitor, la resolución, la frecuencia, la calidad y la prioridad. Se aplican en la PC, igual que desde DualScreen para Windows.").apply { setPadding(0, Ui.dp(context, 4f), 0, 0) })
-            })
-            if (StreamHub.state != LinkState.CONNECTED)
-                box.addView(Ui.button(this, "Ir a Equipos", true) { show(Page.DEVICES) }, LinearLayout.LayoutParams(-1, Ui.dp(this@MainActivity, 46f)).apply { topMargin = Ui.dp(this@MainActivity, 8f) })
-            return
-        }
-        box.addView(Ui.caption(this, "Ajustes de ${st.optString("hostName").ifEmpty { StreamHub.hostName }}: se aplican en la PC al instante.").apply { setPadding(Ui.dp(context, 2f), 0, 0, Ui.dp(context, 14f)) })
-        HostSettingsView.populate(this, box, st)
     }
 
     private fun buildSettings() {

@@ -38,6 +38,19 @@ object RelayTransport {
     fun roomId(hostId: String, token: String): String =
         Protocol.sha256Hex("dualscreen/relay/1|${hostId.lowercase()}|${Protocol.sha256Hex(token.toByteArray())}".toByteArray()).take(40)
 
+    /**
+     * Is the paired PC connected to the relay right now (DualScreen open, with Internet)? Works from any network.
+     * null = unknown (no Internet, or a relay without /presence).
+     */
+    fun isPcOnline(hostId: String, token: String): Boolean? = runCatching {
+        val url = baseUrl.replace("wss://", "https://").replace("ws://", "http://") + "/v1/${roomId(hostId, token)}/presence"
+        quick.newCall(Request.Builder().url(url).build()).execute().use { r ->
+            if (!r.isSuccessful) null else org.json.JSONObject(r.body?.string() ?: "").optBoolean("pc")
+        }
+    }.getOrNull()
+
+    private val quick = OkHttpClient.Builder().callTimeout(6, TimeUnit.SECONDS).build()
+
     @Throws(IOException::class)
     fun connect(hostId: String, token: String, fingerprint: String, timeoutSec: Long = 20): Transport {
         val url = baseUrl.replace("https://", "wss://").replace("http://", "ws://") + "/v1/${roomId(hostId, token)}?role=dev"

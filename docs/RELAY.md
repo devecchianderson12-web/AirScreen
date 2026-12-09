@@ -9,6 +9,8 @@ operadora o firewall, sin abrir puertos, sin administrador y sin TURN.
   Solo la PC y el teléfono vinculados conocen el token, así que nadie más puede adivinar la sala.
 - El relé solo reenvía bytes: dentro va **TLS de extremo a extremo** (el teléfono fija el certificado de la PC).
 - Mensajes de control: `peer:1` / `peer:0` (el otro lado entró/salió); `ping` → `pong` sin despertar al objeto.
+- `GET /v1/<sala>/presence` → `{"pc":true|false}`: el teléfono muestra qué PC vinculadas están encendidas
+  (DualScreen abierto y conectado al relé) aunque esté en otra red. Sin la sala no se puede consultar.
 - Por el relé el vídeo se limita a 8 Mbps (12 como máximo) y 60 fps.
 
 ## Costo y límites
