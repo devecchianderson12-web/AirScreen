@@ -18,6 +18,7 @@ import com.dualscreen.app.net.LanTransport
 import com.dualscreen.app.net.PairInfo
 import com.dualscreen.app.net.Protocol
 import com.dualscreen.app.net.RemoteTransport
+import com.dualscreen.app.net.RelayTransport
 import com.dualscreen.app.net.SeenHost
 import com.dualscreen.app.net.Transport
 import com.dualscreen.app.video.Capabilities
@@ -265,6 +266,12 @@ object StreamHub {
             set(LinkState.CONNECTING, "Paso 3/3: conectando por Internet (puede tardar hasta 30 s)…")
             return try { RemoteTransport.connect(ctx, url, hostId, fp) } catch (e: Exception) { errors += "remota: ${e.message}"; null }
         }
+        /** Paired PC on any network: both sides meet in a private room of the DualScreen relay (port 443). */
+        fun tryRelay(h: PairedHost): Transport? {
+            val token = store.decrypt(h.tokenEnc) ?: return null
+            set(LinkState.CONNECTING, "Conectando por Internet…")
+            return try { RelayTransport.connect(h.hostId, token, h.fingerprint) } catch (e: Exception) { errors += "Internet: ${e.message}"; null }
+        }
         fun details() = errors.joinToString("\n• ", prefix = "\n\n• ")
         return when (target) {
             is Target.Paired -> {
@@ -274,10 +281,17 @@ object StreamHub {
                 val seen = Beacons.find(h.hostId) ?: run { Thread.sleep(1600); Beacons.find(h.hostId) }
                 val found = runCatching { Discovery.scan(ctx, 600) }.getOrDefault(emptyList()).filter { it.hostId == h.hostId }
                 val port = found.firstOrNull()?.port ?: seen?.port?.takeIf { it > 0 } ?: h.port
-                (if (found.isNotEmpty() || (seen?.port ?: 0) > 0) tryLan(found.map { it.address } + listOfNotNull(seen?.address) + h.addresses, port, h.fingerprint) else null)
-                    ?: tryBeacon(seen, h.fingerprint)
-                    ?: tryReverse(h.signalingUrl ?: seen?.signalingUrl, h.hostId, h.fingerprint)
-                    ?: tryRemote(h.signalingUrl, h.hostId, h.fingerprint)
+                val sameNetwork = found.isNotEmpty() || seen != null
+                if (sameNetwork) {
+                    (if (found.isNotEmpty() || (seen?.port ?: 0) > 0) tryLan(found.map { it.address } + listOfNotNull(seen?.address) + h.addresses, port, h.fingerprint) else null)
+                        ?: tryBeacon(seen, h.fingerprint)
+                        ?: tryRelay(h)
+                } else {
+                    // Not on the PC's network (mobile data, another Wi-Fi): the relay works everywhere.
+                    tryRelay(h)
+                        ?: tryReverse(h.signalingUrl, h.hostId, h.fingerprint)
+                        ?: tryRemote(h.signalingUrl, h.hostId, h.fingerprint)
+                }
                     ?: throw IOException("No se encontró ${h.name}." + details())
             }
             is Target.Qr -> {

@@ -80,6 +80,10 @@ class LanTransport private constructor(private val socket: SSLSocket, override v
             }
         }
 
+        /** TLS client over an already-connected socket (used by the Internet relay bridge). */
+        fun secureOver(raw: Socket, expectedFingerprint: String, expectedHostId: String, description: String): LanTransport =
+            secure(raw, "127.0.0.1", raw.port, expectedFingerprint, description, expectedHostId)
+
         private fun secure(raw: Socket, address: String, port: Int, expectedFingerprint: String?, description: String, expectedHostId: String? = null): LanTransport {
             var seen: String? = null
             val tm = object : X509TrustManager {

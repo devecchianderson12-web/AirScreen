@@ -44,6 +44,8 @@ public sealed class RepoConfig
     public string DefaultSignalingUrl { get; set; } = "";
     /// <summary>HTTPS endpoint returning short-lived TURN credentials (Cloudflare Worker). Empty = no relay.</summary>
     public string IceServersUrl { get; set; } = "";
+    /// <summary>DualScreen relay (Cloudflare Worker in relay/): Internet connections over outbound WebSockets.</summary>
+    public string RelayUrl { get; set; } = "";
     public int UpdateCheckHours { get; set; } = 6;
 }
 

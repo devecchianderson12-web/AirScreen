@@ -91,6 +91,29 @@ public sealed class LanServer : IDisposable
         return false;
     }
 
+    /// <summary>TLS server handshake over any byte stream (used by the Internet relay), then the normal session.</summary>
+    public async Task AcceptStreamAsync(System.IO.Stream raw, string transport, string remote)
+    {
+        try
+        {
+            var ssl = new SslStream(raw, leaveInnerStreamOpen: false);
+            using var hsTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+            await ssl.AuthenticateAsServerAsync(new SslServerAuthenticationOptions
+            {
+                ServerCertificate = _identity.Certificate,
+                ClientCertificateRequired = false,
+                EnabledSslProtocols = SslProtocols.None,
+                CertificateRevocationCheckMode = System.Security.Cryptography.X509Certificates.X509RevocationMode.NoCheck,
+            }, hsTimeout.Token).ConfigureAwait(false);
+            await _onStream(ssl, transport, remote).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"{transport} client {remote} rejected: {ex.Message}");
+            raw.Dispose();
+        }
+    }
+
     private async Task HandleClient(TcpClient client, CancellationToken ct, string transport = "LAN (TLS/TCP)")
     {
         string remote = client.Client.RemoteEndPoint?.ToString() ?? "?";

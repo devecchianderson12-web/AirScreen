@@ -39,6 +39,7 @@ public sealed class AppController : IDisposable
     public LanServer Lan { get; }
     public DiscoveryResponder Discovery { get; }
     public RemoteHost Remote { get; }
+    public DualScreen.Remote.RelayHost Relay { get; }
     public BeaconService Beacon { get; }
     public Update.UpdateService Updates { get; }
 
@@ -103,6 +104,7 @@ public sealed class AppController : IDisposable
         Lan = new LanServer(Identity, OnIncomingStream);
         Discovery = new DiscoveryResponder(Identity, () => Lan.Port);
         Remote = new RemoteHost(Identity, OnIncomingStream);
+        Relay = new DualScreen.Remote.RelayHost(Identity, Pairing, (stream, name) => Lan.AcceptStreamAsync(stream, "Por Internet (relé)", name));
         Beacon = new BeaconService(Identity, () => Lan.IsRunning ? Lan.Port : 0, async (addrs, port) =>
         {
             if (!await Lan.DialAsync(addrs, port).ConfigureAwait(false)) Log.Info("Dial requested by a receiver failed on every address");
@@ -136,7 +138,7 @@ public sealed class AppController : IDisposable
             Lan.Stop();
             Discovery.Stop();
         }
-        if (s.RemoteEnabled) Remote.Start(); else Remote.Stop();
+        if (s.RemoteEnabled) { Remote.Start(); Relay.Start(); } else { Remote.Stop(); Relay.Stop(); }
         if (s.AnnounceOnLan) Beacon.Start(); else Beacon.Stop();
         RaiseChanged();
     }
@@ -496,7 +498,15 @@ public sealed class AppController : IDisposable
             outW &= ~1; outH &= ~1;
             int fps = target.RefreshHz > 0 ? Math.Min(mode.Fps, target.RefreshHz) : mode.Fps;
 
-            var abr = new BitrateController(outW, outH, fps, EffectiveQuality(session), s.MaxBitrateMbps);
+            // Through the Internet relay (mobile data): cap bitrate and frame rate so the stream fits typical
+            // mobile links and the relay's free daily quota; the adaptive controller still lowers it further.
+            int maxMbps = s.MaxBitrateMbps;
+            if (session.Transport.StartsWith("Por Internet", StringComparison.Ordinal))
+            {
+                maxMbps = maxMbps > 0 ? Math.Min(maxMbps, 12) : 8;
+                fps = Math.Min(fps, 60);
+            }
+            var abr = new BitrateController(outW, outH, fps, EffectiveQuality(session), maxMbps);
             _d3d ??= new D3DDevice();
             var pipeline = new StreamPipeline(_d3d, target, session, abr, mime, outW, outH);
             pipeline.SourceResized += (_, _) => _ = OnSourceResizedAsync(session);
@@ -586,6 +596,7 @@ public sealed class AppController : IDisposable
         Lan.Dispose();
         Discovery.Dispose();
         Remote.Dispose();
+        Relay.Dispose();
         Beacon.Dispose();
         _injector.Dispose();
         _audio?.Dispose();

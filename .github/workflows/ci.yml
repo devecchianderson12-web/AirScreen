@@ -59,3 +59,25 @@ jobs:
       - name: Test signaling server
         working-directory: signaling-server
         run: go vet ./... && go test ./...
+
+  relay:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Start relay locally (wrangler dev)
+        working-directory: relay
+        run: |
+          npm ci
+          nohup npx wrangler dev --port 8787 --ip 127.0.0.1 > wrangler.log 2>&1 &
+          for i in $(seq 60); do curl -sf http://127.0.0.1:8787/ && break; sleep 2; done
+      - name: End-to-end TLS session through the relay
+        env:
+          DS_TEST_RELAY_URL: ws://127.0.0.1:8787
+        run: dotnet test windows/tests/DualScreen.Tests/DualScreen.Tests.csproj -c Release --filter RelayTests
+

@@ -2,6 +2,13 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); versiones [SemVer](https://semver.org/lang/es/).
 
+## [0.3.7] - 2026-12-09
+
+### Añadido
+- Conexión **por Internet** a través del relé DualScreen (Cloudflare Worker): el teléfono con datos móviles se conecta a la PC en otra red, sin abrir puertos, sin administrador y sin TURN. TLS de extremo a extremo; sala privada derivada del vínculo.
+- Si el teléfono no ve a la PC en su red, prueba primero el relé.
+- Por el relé el vídeo se limita a 8 Mbps / 60 fps para datos móviles.
+
 ## [0.3.6] - 2026-11-22
 
 ### Corregido
