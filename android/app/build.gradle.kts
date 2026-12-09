@@ -16,6 +16,8 @@ val keystoreProps = Properties().apply {
 }
 
 android {
+    // Release lint downloads extra tools from Maven Central, which throttles CI runners (429) and blocks releases.
+    lint { checkReleaseBuilds = false }
     namespace = "com.dualscreen.app"
     compileSdk = 35
 
