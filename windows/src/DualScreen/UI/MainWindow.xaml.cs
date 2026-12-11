@@ -801,11 +801,14 @@ public partial class MainWindow : Window
             : DriverInstaller.HasEmbeddedPackage
                 ? "Necesario para el modo extendido. Se pedirá permiso de administrador una sola vez y se instalará también el certificado del controlador DualScreen."
                 : "Esta compilación no incluye el paquete del controlador (consulta docs/DRIVER.md).";
-        DriverInstallButton.Visibility = ok ? Visibility.Collapsed : Visibility.Visible;
+        DriverInstallButton.Visibility = Visibility.Visible;
+        // Keep it accent-colored only when action is needed; a working driver shows a quiet "Reinstalar".
+        DriverInstallButton.Style = ok ? (Style)FindResource(typeof(Button)) : (Style)FindResource("AccentButton");
         DriverInstallButton.Content = st switch
         {
             Display.DriverStatus.AccessDenied => "Reparar",
-            Display.DriverStatus.Outdated or Display.DriverStatus.Failed => "Actualizar",
+            Display.DriverStatus.Failed => "Reparar",
+            Display.DriverStatus.Ok => "Reinstalar",
             _ => "Instalar",
         };
         DriverUninstallButton.Visibility = installed ? Visibility.Visible : Visibility.Collapsed;

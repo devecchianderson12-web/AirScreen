@@ -80,8 +80,10 @@ public static class DriverInstaller
         if (!node && !iface) return DriverStatus.NotInstalled;
         if (!iface) return DriverStatus.Failed; // device present but not started (e.g. stopped after crashes)
         if (DriverClient.AccessDenied) return DriverStatus.AccessDenied;
-        string? installed = InstalledVersion();
-        if (EmbeddedVersion != null && installed != null && installed != EmbeddedVersion) return DriverStatus.Outdated;
+        // A working driver is OK, regardless of its version string. The INF DriverVer is auto-stamped with the
+        // build date, so it differs on every release even when the driver is byte-for-byte the same; comparing it
+        // only produced a permanent, pointless "update the driver" nag. The driver is only re-installed when it is
+        // actually broken (Failed/AccessDenied) or from the manual "Reinstalar" button.
         return DriverStatus.Ok;
     }
 

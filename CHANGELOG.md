@@ -2,6 +2,11 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); versiones [SemVer](https://semver.org/lang/es/).
 
+## [0.4.2] - 2026-12-11
+
+### Corregido (Windows)
+- El controlador de pantalla virtual ya **no pide actualizarse en cada versión**. La versión del controlador se sella con la fecha de compilación, así que cambiaba en cada release aunque el controlador fuera idéntico, y eso hacía aparecer siempre «Hay una versión nueva del controlador». Ahora, si el controlador funciona, se muestra como instalado y en funcionamiento; solo se ofrece repararlo cuando está realmente detenido o sin permiso. Queda un botón «Reinstalar» por si alguna vez se necesita a mano.
+
 ## [0.4.1] - 2026-12-11
 
 ### Añadido (Windows)
