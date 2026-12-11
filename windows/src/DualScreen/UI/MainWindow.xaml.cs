@@ -37,10 +37,16 @@ public partial class MainWindow : Window
         SourceInitialized += (_, _) => Backdrop.Apply(this);
         Loaded += (_, _) =>
         {
+            SectionShare.IsExpanded = SettingsStore.Current.HomeShareExpanded;
+            SectionMonitor.IsExpanded = SettingsStore.Current.HomeMonitorExpanded;
             LoadSettingsIntoControls();
             _loading = false;
             RefreshAll();
         };
+        SectionShare.Expanded += (_, _) => SaveSections();
+        SectionShare.Collapsed += (_, _) => SaveSections();
+        SectionMonitor.Expanded += (_, _) => { SaveSections(); _rx.Beacons.Start(); RefreshReceive(); RefreshSeenHosts(); };
+        SectionMonitor.Collapsed += (_, _) => SaveSections();
         // Touch scrolling past the end must not shake the whole window.
         ManipulationBoundaryFeedback += (_, e) => e.Handled = true;
         StateChanged += (_, _) => MaxButton.Content = WindowState == WindowState.Maximized ? "" : "";
@@ -69,26 +75,46 @@ public partial class MainWindow : Window
         var target = page switch
         {
             "display" => NavDisplay,
+            "performance" => NavPerformance,
             "connection" => NavConnection,
-            "receive" => NavReceive,
+            "receive" => NavHome,
             "updates" => NavUpdates,
             "settings" => NavSettings,
             _ => NavHome,
         };
         target.IsChecked = true;
+        if (page == "receive")
+        {
+            // "Esta PC como monitor" lives in Inicio now.
+            SectionMonitor.IsExpanded = true;
+            Dispatcher.BeginInvoke(() => SectionMonitor.BringIntoView(), System.Windows.Threading.DispatcherPriority.Loaded);
+        }
     }
+
+    private void SaveSections()
+    {
+        if (_loading) return;
+        SettingsStore.Update(s =>
+        {
+            s.HomeShareExpanded = SectionShare.IsExpanded;
+            s.HomeMonitorExpanded = SectionMonitor.IsExpanded;
+        });
+    }
+
+    /// <summary>The "use as monitor" controls are on screen (Inicio, section open).</summary>
+    private bool ReceiveVisible => PageHome.Visibility == Visibility.Visible && SectionMonitor.IsExpanded;
 
     private void Nav_Checked(object sender, RoutedEventArgs e)
     {
         if (Pages == null) return;
         StackPanel show = sender == NavDisplay ? PageDisplay
+            : sender == NavPerformance ? PagePerformance
             : sender == NavConnection ? PageConnection
-            : sender == NavReceive ? PageReceive
             : sender == NavUpdates ? PageUpdates
             : sender == NavSettings ? PageSettings : PageHome;
         foreach (UIElement p in Pages.Children) p.Visibility = p == show ? Visibility.Visible : Visibility.Collapsed;
         if (show == PageConnection && _app.Pairing.CurrentCode == null) _app.Pairing.NewCode();
-        if (show == PageReceive) _rx.Beacons.Start(); // listening starts only when this feature is used
+        if (show == PageHome && SectionMonitor.IsExpanded) _rx.Beacons.Start(); // listening starts only when this feature is used
         ContentScroll.ScrollToTop();
         // Windows 11-style entrance: slide up + fade.
         show.Opacity = 0;
@@ -117,7 +143,7 @@ public partial class MainWindow : Window
     {
         RefreshHome();
         if (PageConnection.Visibility == Visibility.Visible) RefreshPairingCountdown();
-        if (PageReceive.Visibility == Visibility.Visible) { RefreshSeenHosts(); RefreshReceiveStatus(); }
+        if (ReceiveVisible) { RefreshSeenHosts(); RefreshReceiveStatus(); }
     }
 
     // ------------------------------------------------------------------ use this PC as a monitor

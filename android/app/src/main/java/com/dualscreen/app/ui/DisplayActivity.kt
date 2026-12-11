@@ -85,7 +85,14 @@ class DisplayActivity : Activity(), SurfaceHolder.Callback {
         }
         root.addView(tap, FrameLayout.LayoutParams((40 * d).toInt(), (40 * d).toInt(), Gravity.TOP or Gravity.END))
 
-        root.setOnTouchListener { _, e -> if (store.controlMode == "mouse") touchpad(e) else forwardTouch(e); true }
+        root.setOnTouchListener { _, e ->
+            when (store.controlModeFor(StreamHub.hostId)) {
+                "mouse" -> touchpad(e)
+                "view" -> {} // "Solo ver": touches never reach the PC (the settings dot still works)
+                else -> forwardTouch(e)
+            }
+            true
+        }
         setContentView(root)
         enterImmersive()
     }

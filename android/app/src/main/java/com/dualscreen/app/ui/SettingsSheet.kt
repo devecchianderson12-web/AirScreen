@@ -21,6 +21,8 @@ import org.json.JSONObject
  * app. Everything is applied on the PC; the PC answers with its new state (HOST_STATE), which redraws the panel.
  */
 object SettingsSheet {
+    val CONTROL_MODES = listOf("touch" to "Táctil directo", "mouse" to "Mouse (touchpad)", "view" to "Solo ver")
+
     private var dialog: Dialog? = null
     private var content: LinearLayout? = null
     private var activity: Activity? = null
@@ -93,8 +95,8 @@ object SettingsSheet {
         else HostSettingsView.populate(a, box, st)
 
         box.addView(Ui.subtitle(a, "En el teléfono"))
-        box.addView(Ui.choiceRow(a, "Control", "Táctil: el dedo es el puntero. Mouse: la pantalla es un touchpad (mover, tocar = clic, dos dedos = clic derecho o desplazar).",
-            listOf("touch" to "Táctil directo", "mouse" to "Mouse (touchpad)"), s.controlMode) { s.controlMode = it; build() })
+        box.addView(Ui.choiceRow(a, "Control", "Se guarda para esta PC. Táctil: el dedo es el puntero. Mouse: la pantalla es un touchpad (mover, tocar = clic, dos dedos = clic derecho o desplazar). Solo ver: los toques no hacen nada en la PC.",
+            CONTROL_MODES, s.controlModeFor(StreamHub.hostId)) { s.setControlModeFor(StreamHub.hostId, it); build() })
         box.addView(Ui.toggleRow(a, "Estirar la pantalla", "Ocupa todo el teléfono aunque la resolución de la PC sea otra.", s.stretch) { s.stretch = it })
         box.addView(Ui.toggleRow(a, "Sonido de la PC", "Reproduce en el teléfono lo que suena en la PC.", s.audio) {
             s.audio = it

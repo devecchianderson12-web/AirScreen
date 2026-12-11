@@ -2,6 +2,16 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); versiones [SemVer](https://semver.org/lang/es/).
 
+## [0.3.9] - 2026-12-11
+
+### Añadido (Android)
+- Nuevo modo de control **«Solo ver»**: los toques no hacen nada en la PC, solo se ve la pantalla. Junto a «Táctil directo» y «Mouse (touchpad)».
+- El modo de control **se guarda por PC** (para siempre, mientras la app esté instalada): por ejemplo táctil en una PC, mouse en otra y solo ver en una tercera. En Configuración queda el modo predeterminado para PCs nuevas.
+
+### Cambiado (Windows)
+- **Inicio** tiene dos secciones desplegables: «Esta PC comparte su pantalla» (estado y equipos a los que transmitir) y «Esta PC como monitor» (antes la pestaña «Usar como monitor»). Se recuerda cuáles están abiertas.
+- Pestaña nueva **Rendimiento**: estadísticas de la transmisión y ajustes de prioridad, códec y bitrate (antes en Inicio y Pantalla).
+
 ## [0.3.8] - 2026-12-09
 
 ### Corregido (Android)

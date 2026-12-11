@@ -37,6 +37,9 @@ public sealed class AppSettings
     public bool RemoteEnabled { get; set; } = true;
     /// <summary>Broadcast a small UDP beacon so other PCs can link to this one as a monitor (outbound only, no firewall prompt).</summary>
     public bool AnnounceOnLan { get; set; } = true;
+    /// <summary>Inicio: which collapsible sections are open (remembered between launches).</summary>
+    public bool HomeShareExpanded { get; set; } = true;
+    public bool HomeMonitorExpanded { get; set; } = false;
     /// <summary>Let a linked receiver control this PC with its touchscreen, pen, mouse and keyboard.</summary>
     public bool AllowRemoteInput { get; set; } = true;
     /// <summary>Devices on the same local network may link without typing the code.</summary>

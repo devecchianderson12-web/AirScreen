@@ -456,8 +456,8 @@ class MainActivity : Activity() {
             StreamHub.sendHostSettings(JSONObject().put("audio", it))
         })
         box.addView(Ui.toggleRow(this, "Estadísticas en pantalla", "Resolución, fps, latencia real y velocidad en una esquina.", store.showStats) { store.showStats = it })
-        box.addView(Ui.choiceRow(this, "Control", "Táctil: el dedo es el puntero. Mouse: la pantalla es un touchpad (mover, tocar = clic, dos dedos = clic derecho o desplazar).",
-            listOf("touch" to "Táctil directo", "mouse" to "Mouse (touchpad)"), store.controlMode) { store.controlMode = it; lastSignature = ""; render() })
+        box.addView(Ui.choiceRow(this, "Control predeterminado", "Para las PC en las que todavía no elegiste uno; cada PC recuerda el suyo desde el punto de ajustes de la pantalla. Táctil: el dedo es el puntero. Mouse: touchpad. Solo ver: los toques no hacen nada.",
+            SettingsSheet.CONTROL_MODES, store.controlMode) { store.controlMode = it; lastSignature = ""; render() })
         box.addView(Ui.toggleRow(this, "Estirar la pantalla", "Ocupa todo el teléfono aunque la resolución de la PC sea otra.", store.stretch) { store.stretch = it })
 
         box.addView(Ui.subtitle(this, "Actualizaciones"))

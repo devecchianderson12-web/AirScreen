@@ -51,6 +51,8 @@ object StreamHub {
     @Volatile var state = LinkState.DISCONNECTED; private set
     @Volatile var message = ""; private set
     @Volatile var hostName = ""; private set
+    /** Id of the PC of the current session (from WELCOME): per-PC preferences such as the control mode. */
+    @Volatile var hostId = ""; private set
     @Volatile var transportDesc = ""; private set
     @Volatile var config: StreamConfig? = null; private set
     @Volatile var rttMs = Double.NaN; private set
@@ -360,6 +362,7 @@ object StreamHub {
             })
         }
         hostName = w.optString("hostName", hostName)
+        hostId = w.optString("hostId", hostId)
         var paired: PairedHost? = (target as? Target.Paired)?.host
         w.optString("deviceToken").takeIf { it.isNotEmpty() }?.let { token ->
             val (addresses, port, signaling) = when (target) {

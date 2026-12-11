@@ -67,10 +67,21 @@ class Store(context: Context) {
         get() = prefs.getBoolean("showStats", false)
         set(v) = prefs.edit().putBoolean("showStats", v).apply()
 
-    /** "touch": the finger is the pointer. "mouse": the screen works as a touchpad (relative pointer). */
+    /**
+     * Default control mode for PCs without their own choice. "touch": the finger is the pointer.
+     * "mouse": the screen works as a touchpad (relative pointer). "view": only watch, touches do nothing.
+     */
     var controlMode: String
         get() = prefs.getString("controlMode", "touch") ?: "touch"
         set(v) = prefs.edit().putString("controlMode", v).apply()
+
+    /** Control mode remembered for one PC (by its hostId), permanently; falls back to the default. */
+    fun controlModeFor(hostId: String): String =
+        if (hostId.isEmpty()) controlMode else prefs.getString("controlMode.$hostId", null) ?: controlMode
+
+    fun setControlModeFor(hostId: String, mode: String) {
+        if (hostId.isEmpty()) controlMode = mode else prefs.edit().putString("controlMode.$hostId", mode).apply()
+    }
 
     /** Stretch the picture to the whole phone screen whatever the PC resolution. */
     var stretch: Boolean
