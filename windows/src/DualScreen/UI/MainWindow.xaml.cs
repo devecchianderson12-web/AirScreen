@@ -940,21 +940,13 @@ public partial class MainWindow : Window
 
     private void HideApp_Click(object sender, RoutedEventArgs e)
     {
-        var r = MessageBox.Show(this,
-            "DualScreen va a seguir funcionando pero sin icono ni ventana, invisible en la barra de tareas y en Alt+Tab.
-
-" +
-            "Para volver a verla:
-" +
-            "• Ejecutá DualScreen.exe otra vez (no abre otra copia: muestra la que ya está).
-" +
-            "• O presioná Ctrl + Alt + Shift + D.
-
-" +
-            "Para dejar de ocultarla de forma permanente, mostrala con cualquiera de esos métodos y desactivá «Ocultar aplicación» en Configuración.
-
-¿Ocultar ahora?",
-            "Ocultar DualScreen", MessageBoxButton.OKCancel, MessageBoxImage.Information);
+        const string msg =
+            "DualScreen va a seguir funcionando pero sin icono ni ventana, invisible en la barra de tareas y en Alt+Tab.\n\n" +
+            "Para volver a verla:\n" +
+            "• Ejecutá DualScreen.exe otra vez (no abre otra copia: muestra la que ya está).\n" +
+            "• O presioná Ctrl + Alt + Shift + D.\n\n" +
+            "Para dejar de ocultarla de forma permanente, mostrala con cualquiera de esos métodos y desactivá «Ocultar aplicación» en Configuración.\n\n¿Ocultar ahora?";
+        var r = MessageBox.Show(this, msg, "Ocultar DualScreen", MessageBoxButton.OKCancel, MessageBoxImage.Information);
         if (r != MessageBoxResult.OK) return;
         ((App)Application.Current).SetHidden(true);
     }
