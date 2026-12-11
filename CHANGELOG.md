@@ -2,6 +2,17 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); versiones [SemVer](https://semver.org/lang/es/).
 
+## [0.4.1] - 2026-12-11
+
+### Añadido (Windows)
+- **Configuración → Privacidad y acceso → «Ocultar aplicación»**: la app sigue funcionando pero desaparece del área de notificaciones, de la barra de tareas y de Alt+Tab. Para volver a verla, se ejecuta DualScreen.exe otra vez (no abre otra copia) o se presiona **Ctrl+Alt+Shift+D**.
+- **«Activar servicio» (opcional)**: tarea programada que abre DualScreen al iniciar sesión y, si alguien lo cierra o lo mata desde el Administrador de tareas, vuelve a abrirse solo en menos de un minuto. Pide permiso de administrador una vez. No se disfraza: sigue viéndose como «DualScreen».
+
+### Cambiado (Windows)
+- El interruptor de **notificaciones** ahora es estricto: desactivado = ningún aviso de ningún tipo (ni de actualizaciones, ni de conexión, ni de nada).
+- El controlador de pantalla virtual solo se avisa cuando está realmente detenido o sin permiso; una versión nueva que incluya un controlador más reciente ya no pide reinstalarlo en cada actualización.
+- Reabrir el .exe portable solo muestra la instancia que ya está en ejecución (y ahora también restaura el icono del área de notificaciones).
+
 ## [0.4.0] - 2026-12-11
 
 ### Añadido (Windows)
