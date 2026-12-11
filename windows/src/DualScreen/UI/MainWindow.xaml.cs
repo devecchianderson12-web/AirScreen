@@ -38,15 +38,17 @@ public partial class MainWindow : Window
         Loaded += (_, _) =>
         {
             SectionShare.IsExpanded = SettingsStore.Current.HomeShareExpanded;
-            SectionMonitor.IsExpanded = SettingsStore.Current.HomeMonitorExpanded;
+            SectionView.IsExpanded = SettingsStore.Current.HomeViewExpanded;
+            if (SectionView.IsExpanded) _rx.Beacons.Start(); // tile status "en tu red"
             LoadSettingsIntoControls();
             _loading = false;
             RefreshAll();
         };
         SectionShare.Expanded += (_, _) => SaveSections();
         SectionShare.Collapsed += (_, _) => SaveSections();
-        SectionMonitor.Expanded += (_, _) => { SaveSections(); _rx.Beacons.Start(); RefreshReceive(); RefreshSeenHosts(); };
-        SectionMonitor.Collapsed += (_, _) => SaveSections();
+        SectionView.Expanded += (_, _) => { SaveSections(); _rx.Beacons.Start(); RefreshViewTiles(force: true); };
+        SectionView.Collapsed += (_, _) => SaveSections();
+        DualScreen.Remote.RelayPresence.Changed += () => Dispatcher.BeginInvoke(() => RefreshViewTiles());
         // Touch scrolling past the end must not shake the whole window.
         ManipulationBoundaryFeedback += (_, e) => e.Handled = true;
         StateChanged += (_, _) => MaxButton.Content = WindowState == WindowState.Maximized ? "" : "";
@@ -77,18 +79,15 @@ public partial class MainWindow : Window
             "display" => NavDisplay,
             "performance" => NavPerformance,
             "connection" => NavConnection,
-            "receive" => NavHome,
+            "receive" => NavConnection,
             "updates" => NavUpdates,
             "settings" => NavSettings,
             _ => NavHome,
         };
         target.IsChecked = true;
         if (page == "receive")
-        {
-            // "Esta PC como monitor" lives in Inicio now.
-            SectionMonitor.IsExpanded = true;
-            Dispatcher.BeginInvoke(() => SectionMonitor.BringIntoView(), System.Windows.Threading.DispatcherPriority.Loaded);
-        }
+            // "Usar este equipo como monitor" lives at the end of Conexión.
+            Dispatcher.BeginInvoke(() => PageReceive.BringIntoView(), System.Windows.Threading.DispatcherPriority.Loaded);
     }
 
     private void SaveSections()
@@ -97,12 +96,13 @@ public partial class MainWindow : Window
         SettingsStore.Update(s =>
         {
             s.HomeShareExpanded = SectionShare.IsExpanded;
-            s.HomeMonitorExpanded = SectionMonitor.IsExpanded;
+            s.HomeViewExpanded = SectionView.IsExpanded;
         });
     }
 
-    /// <summary>The "use as monitor" controls are on screen (Inicio, section open).</summary>
-    private bool ReceiveVisible => PageHome.Visibility == Visibility.Visible && SectionMonitor.IsExpanded;
+    /// <summary>The "use as monitor" controls are on screen (end of Conexión).</summary>
+    private bool ReceiveVisible => PageConnection.Visibility == Visibility.Visible;
+    private bool ViewVisible => PageHome.Visibility == Visibility.Visible && SectionView.IsExpanded;
 
     private void Nav_Checked(object sender, RoutedEventArgs e)
     {
@@ -114,7 +114,7 @@ public partial class MainWindow : Window
             : sender == NavSettings ? PageSettings : PageHome;
         foreach (UIElement p in Pages.Children) p.Visibility = p == show ? Visibility.Visible : Visibility.Collapsed;
         if (show == PageConnection && _app.Pairing.CurrentCode == null) _app.Pairing.NewCode();
-        if (show == PageHome && SectionMonitor.IsExpanded) _rx.Beacons.Start(); // listening starts only when this feature is used
+        if ((show == PageHome && SectionView.IsExpanded) || show == PageConnection) _rx.Beacons.Start(); // listening starts only when these features are shown
         ContentScroll.ScrollToTop();
         // Windows 11-style entrance: slide up + fade.
         show.Opacity = 0;
@@ -131,6 +131,7 @@ public partial class MainWindow : Window
     private void RefreshAll()
     {
         RefreshHome();
+        RefreshViewTiles();
         RefreshCastTargets();
         RefreshDisplayOptions();
         RefreshConnection();
@@ -144,6 +145,7 @@ public partial class MainWindow : Window
         RefreshHome();
         if (PageConnection.Visibility == Visibility.Visible) RefreshPairingCountdown();
         if (ReceiveVisible) { RefreshSeenHosts(); RefreshReceiveStatus(); }
+        if (ViewVisible) RefreshViewTiles();
     }
 
     // ------------------------------------------------------------------ use this PC as a monitor
@@ -319,6 +321,141 @@ public partial class MainWindow : Window
         ReceiveError.Text = _rx.LastError ?? "";
         ReceiveError.Visibility = string.IsNullOrEmpty(_rx.LastError) ? Visibility.Collapsed : Visibility.Visible;
         ReceiveStopButton.Content = st == ReceiverState.Error ? "Cerrar" : "Detener";
+    }
+
+    // ------------------------------------------------------------------ Inicio: view and control another PC
+
+    private string _viewSignature = "";
+
+    /// <summary>Linked PCs as horizontal tiles (like the Android list): name, on/off and where, one click to view.</summary>
+    private void RefreshViewTiles(bool force = false)
+    {
+        var hosts = ReceiverStore.Hosts;
+        DualScreen.Remote.RelayPresence.Refresh(hosts.Where(h => !string.IsNullOrEmpty(h.Token)).Select(h => (h.HostId, h.Token)), force);
+        string Status(SavedHost h, out Brush dot)
+        {
+            if (_rx.Beacons.Find(h.HostId) != null) { dot = (Brush)FindResource("SuccessBrush"); return "Encendida · en tu red"; }
+            switch (DualScreen.Remote.RelayPresence.Of(h.HostId))
+            {
+                case true: dot = (Brush)FindResource("SuccessBrush"); return "Encendida · por Internet";
+                case false: dot = (Brush)FindResource("TextTertiaryBrush"); return "Apagada o con DualScreen cerrado";
+                default: dot = (Brush)FindResource("TextTertiaryBrush"); return "Buscando…";
+            }
+        }
+        string sig = string.Join("|", hosts.Select(h => $"{h.HostId}:{h.Name}:{Status(h, out _)}:{h.NoKeyboard}")) + "|" + _rx.Busy + "|" + _rx.ActiveHostId
+                     + "|" + string.Join(",", _app.CastTargets.Select(t => t.Name)) + "|" + _app.CastingTo;
+        if (!force && sig == _viewSignature) return;
+        _viewSignature = sig;
+
+        // Code pairing: hosts seen on this network.
+        string? selected = (ViewHostBox.SelectedItem as ComboBoxItem)?.Tag as string;
+        ViewHostBox.Items.Clear();
+        foreach (var sh in _rx.Beacons.Hosts)
+            ViewHostBox.Items.Add(new ComboBoxItem { Content = $"{sh.Name}  ·  {sh.Address}", Tag = sh.HostId });
+        ViewHostBox.SelectedItem = ViewHostBox.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == selected)
+                                   ?? ViewHostBox.Items.OfType<ComboBoxItem>().FirstOrDefault();
+        ViewPairButton.IsEnabled = !_rx.Busy;
+
+        ViewTiles.Children.Clear();
+        NoViewTiles.Visibility = hosts.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        foreach (var h in hosts)
+        {
+            string status = Status(h, out Brush dot);
+            bool active = _rx.Busy && _rx.ActiveHostId == h.HostId;
+            var tile = new Border
+            {
+                Style = (Style)FindResource("Card"), Width = 260, Margin = new Thickness(0, 0, 10, 10), Padding = new Thickness(14, 12, 8, 12),
+                Cursor = _rx.Busy ? null : System.Windows.Input.Cursors.Hand,
+                BorderBrush = active ? (Brush)FindResource("AccentBrush") : (Brush)FindResource("SubtleStrokeBrush"),
+                ToolTip = $"Ver y controlar {h.Name}",
+            };
+            var grid = new Grid();
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            var iconBox = new Border { Width = 44, Height = 44, CornerRadius = new CornerRadius(10), Background = (Brush)FindResource("ControlBrush"), Margin = new Thickness(0, 0, 12, 0) };
+            iconBox.Child = new TextBlock { Text = "", Style = (Style)FindResource("Icon"), FontSize = 20, HorizontalAlignment = HorizontalAlignment.Center };
+            grid.Children.Add(iconBox);
+            var info = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            info.Children.Add(new TextBlock { Text = h.Name, FontWeight = FontWeights.SemiBold, FontSize = 15, TextTrimming = TextTrimming.CharacterEllipsis });
+            var line = new StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal, Margin = new Thickness(0, 3, 0, 0) };
+            line.Children.Add(new System.Windows.Shapes.Ellipse { Width = 8, Height = 8, Fill = dot, Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center });
+            line.Children.Add(new TextBlock { Text = active ? "Conectando o en uso" : status, Style = (Style)FindResource("CaptionText"), TextTrimming = TextTrimming.CharacterEllipsis });
+            info.Children.Add(line);
+            Grid.SetColumn(info, 1);
+            grid.Children.Add(info);
+
+            var more = new Button { Content = "", FontFamily = (FontFamily)FindResource("IconFont"), Padding = new Thickness(8, 4, 8, 4),
+                                    Background = Brushes.Transparent, BorderThickness = new Thickness(0), VerticalAlignment = VerticalAlignment.Center, ToolTip = "Más opciones" };
+            var menu = new ContextMenu();
+            string id = h.HostId;
+            var asMonitor = new MenuItem { Header = "Usar como monitor (modo de esa PC)", Tag = "", IsEnabled = !_rx.Busy };
+            asMonitor.Click += async (_, _) => await StartReceiving(h);
+            menu.Items.Add(asMonitor);
+            var castTarget = _app.CastTargets.FirstOrDefault(t => string.Equals(t.Name, h.Name, StringComparison.OrdinalIgnoreCase));
+            if (castTarget != null)
+            {
+                bool asking = _app.CastingTo == castTarget.DeviceId;
+                var cast = new MenuItem { Header = asking ? "Cancelar transmisión" : "Transmitir esta pantalla allá", Tag = "" };
+                cast.Click += (_, _) => { if (_app.CastingTo == castTarget.DeviceId) _app.CancelCast(); else _app.CastTo(castTarget); RefreshViewTiles(force: true); };
+                menu.Items.Add(cast);
+            }
+            var noKb = new MenuItem { Header = h.NoKeyboard ? "No molestar: activado" : "No molestar: desactivado", Tag = "" };
+            noKb.Click += (_, _) => ReceiverStore.Update(id, x => x.NoKeyboard = !x.NoKeyboard);
+            menu.Items.Add(noKb);
+            menu.Items.Add(new Separator());
+            var forget = new MenuItem { Header = "Olvidar", Tag = "" };
+            forget.Click += (_, _) =>
+            {
+                if (MessageBox.Show(this, $"¿Olvidar «{h.Name}»? Para volver a usarlo vas a necesitar un código nuevo.", "DualScreen",
+                        MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
+                    ReceiverStore.Remove(id);
+            };
+            menu.Items.Add(forget);
+            more.ContextMenu = menu;
+            more.Click += (_, e) => { e.Handled = true; menu.PlacementTarget = more; menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom; menu.IsOpen = true; };
+            Grid.SetColumn(more, 2);
+            grid.Children.Add(more);
+
+            tile.Child = grid;
+            tile.MouseLeftButtonUp += async (_, e) =>
+            {
+                if (e.OriginalSource is DependencyObject d && IsInside(d, more)) return;
+                if (_rx.Busy) return;
+                await _rx.ViewAsync(h, CurrentMonitor());
+                RefreshAll();
+            };
+            ViewTiles.Children.Add(tile);
+        }
+    }
+
+    private static bool IsInside(DependencyObject d, DependencyObject container)
+    {
+        for (var x = d; x != null; x = VisualTreeHelper.GetParent(x)) if (x == container) return true;
+        return false;
+    }
+
+    private async void ViewPair_Click(object sender, RoutedEventArgs e)
+    {
+        string code = new string(ViewCodeBox.Text.Where(char.IsDigit).ToArray());
+        var id = (ViewHostBox.SelectedItem as ComboBoxItem)?.Tag as string;
+        var host = id != null ? _rx.Beacons.Find(id) : null;
+        if (host == null)
+        {
+            MessageBox.Show(this, "Elegí el equipo. Si no aparece, abrí DualScreen en él y verificá que estén en la misma red (solo hace falta la primera vez).",
+                "DualScreen", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        if (code.Length != 6)
+        {
+            MessageBox.Show(this, "Escribí el código de 6 dígitos que muestra el otro equipo en Conexión.", "DualScreen",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        ViewPairButton.IsEnabled = false;
+        bool ok = await _rx.PairAndViewAsync(host, code, CurrentMonitor());
+        if (ok) ViewCodeBox.Text = "";
+        RefreshAll();
     }
 
     private async Task StartReceiving(SavedHost h)

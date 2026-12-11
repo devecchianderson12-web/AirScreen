@@ -460,7 +460,7 @@ public sealed class AppController : IDisposable
 
             // Extended mode needs the virtual display driver (a Windows requirement). Without it, fall back to
             // mirror mode so the phone always shows something with zero installation.
-            var displayMode = s.Mode;
+            var displayMode = session.Hello.View == "mirror" ? DisplayMode.Mirror : s.Mode;
             if (displayMode == DisplayMode.Extended && !_display.DriverAvailable)
             {
                 displayMode = DisplayMode.Mirror;

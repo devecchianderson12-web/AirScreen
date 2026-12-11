@@ -140,6 +140,9 @@ public sealed class HelloMsg
     public AuthBlock Auth { get; set; } = new();
     public DeviceCaps Caps { get; set; } = new();
     public string Quality { get; set; } = "auto";
+    /// <summary>Optional: "mirror" asks for a mirror view of the PC's screen for this session only
+    /// (remote-desktop style), whatever the PC's own mode setting. Older PCs ignore it.</summary>
+    public string? View { get; set; }
 }
 
 public sealed class WelcomeMsg

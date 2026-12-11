@@ -64,7 +64,21 @@ public static class ReceiverConnector
             catch (Exception ex) { tcp.Dispose(); errors.Add($"{ep.Address}: {Explain(ex)}"); }
         }
 
-        // 2. Reverse.
+        // 2. Not on this network: the Internet relay (needs the pairing token).
+        if (seen == null && saved != null && !string.IsNullOrEmpty(saved.Token))
+        {
+            progress("Conectando por Internet…");
+            try
+            {
+                var stream = await RelayConnectAsync(hostId, saved.Token, ct).ConfigureAwait(false);
+                var (ssl, fp) = await Tls(stream, hostId, pinnedFp, ct).ConfigureAwait(false);
+                return new ReceiverLink(ssl, fp, "Por Internet (relé)", null);
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+            catch (Exception ex) { errors.Add("Internet: " + ex.Message); }
+        }
+
+        // 3. Reverse.
         progress("Pidiendo al equipo que se conecte…");
         var listener = new TcpListener(IPAddress.Any, 0);
         try
@@ -176,15 +190,49 @@ public static class ReceiverConnector
         catch (OperationCanceledException) { }
     }
 
-    private static async Task<(SslStream, string)> Tls(TcpClient tcp, string hostId, string? pinnedFp, CancellationToken ct)
+    private static Task<(SslStream, string)> Tls(TcpClient tcp, string hostId, string? pinnedFp, CancellationToken ct)
     {
         tcp.NoDelay = true;
         tcp.ReceiveBufferSize = 4 * 1024 * 1024;
         tcp.SendBufferSize = 256 * 1024;
         tcp.Client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.KeepAlive, true);
+        return Tls(tcp.GetStream(), hostId, pinnedFp, ct);
+    }
+
+    /// <summary>Joins this pairing's private room on the DualScreen relay as the "dev" side and waits for the PC.</summary>
+    private static async Task<Stream> RelayConnectAsync(string hostId, string token, CancellationToken ct)
+    {
+        string url = DualScreen.Remote.RelayPresence.BaseUrl.Replace("https://", "wss://").Replace("http://", "ws://")
+                     + $"/v1/{DualScreen.Remote.RelayPresence.Room(hostId, token)}?role=dev";
+        var ws = new System.Net.WebSockets.ClientWebSocket();
+        ws.Options.KeepAliveInterval = TimeSpan.FromSeconds(25);
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        cts.CancelAfter(TimeSpan.FromSeconds(20));
+        try
+        {
+            await ws.ConnectAsync(new Uri(url), cts.Token).ConfigureAwait(false);
+            var buf = new byte[64];
+            while (true)
+            {
+                var r = await ws.ReceiveAsync(buf, cts.Token).ConfigureAwait(false);
+                if (r.MessageType == System.Net.WebSockets.WebSocketMessageType.Close) throw new IOException("el relé cerró la conexión");
+                if (r.MessageType == System.Net.WebSockets.WebSocketMessageType.Text && System.Text.Encoding.UTF8.GetString(buf, 0, r.Count) == "peer:1") break;
+            }
+            return new DualScreen.Remote.RelayStream(ws);
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            ws.Dispose();
+            throw new IOException("el equipo no está conectado al relé (¿apagado o con DualScreen cerrado?)");
+        }
+        catch { ws.Dispose(); throw; }
+    }
+
+    private static async Task<(SslStream, string)> Tls(Stream raw, string hostId, string? pinnedFp, CancellationToken ct)
+    {
         string fp = "";
         string? reason = null;
-        var ssl = new SslStream(tcp.GetStream(), leaveInnerStreamOpen: false);
+        var ssl = new SslStream(raw, leaveInnerStreamOpen: false);
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         cts.CancelAfter(TimeSpan.FromSeconds(8));
         try
@@ -216,7 +264,7 @@ public static class ReceiverConnector
             await ssl.DisposeAsync().ConfigureAwait(false);
             throw new IOException(reason ?? ex.Message, ex);
         }
-        ssl.ReadTimeout = 8000; // the PC pings every second: 8 s of silence = dead link -> reconnect
+        if (raw.CanTimeout) ssl.ReadTimeout = 8000; // the PC pings every second: 8 s of silence = dead link -> reconnect
         return (ssl, fp);
     }
 

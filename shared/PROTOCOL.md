@@ -156,3 +156,8 @@ El contenido de `data` es idéntico al del servidor propio. Cualquiera puede lee
 oferta va firmada y la autenticación (token o código) ocurre dentro del canal DTLS.
 
 Credenciales TURN efímeras: esquema REST de coturn (`usuario = expiración:peerId`, `contraseña = base64(HMAC-SHA1(secreto, usuario))`).
+
+### HELLO.view (opcional, desde 0.4.0)
+`"view": "mirror"` pide para **esa sesión** una vista espejo de la pantalla del PC (estilo escritorio remoto),
+sin cambiar el modo configurado en el PC. Las versiones anteriores lo ignoran.
+

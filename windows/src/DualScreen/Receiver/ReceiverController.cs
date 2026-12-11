@@ -88,6 +88,14 @@ public sealed class ReceiverController : IDisposable
     public Task<bool> StartAsync(SavedHost host, IntPtr monitor) =>
         RunAsync(host.HostId, host.Name, null, false, host.NoKeyboard, monitor);
 
+    /// <summary>Remote-desktop style: one click shows (and controls) the other PC's own screen, as a mirror.</summary>
+    public Task<bool> ViewAsync(SavedHost host, IntPtr monitor) =>
+        RunAsync(host.HostId, host.Name, null, false, host.NoKeyboard, monitor, view: "mirror");
+
+    /// <summary>Pairs with a code and opens the other PC's screen as a mirror (remote-desktop style).</summary>
+    public Task<bool> PairAndViewAsync(SeenHost host, string code, IntPtr monitor) =>
+        RunAsync(host.HostId, host.Name, code, false, false, monitor, view: "mirror");
+
     /// <summary>One click on a PC found on the local network: no code (if that PC allows it), saved afterwards.</summary>
     public Task<bool> ConnectAsync(SeenHost host, bool noKeyboard, IntPtr monitor)
     {
@@ -95,7 +103,7 @@ public sealed class ReceiverController : IDisposable
         return saved != null ? StartAsync(saved, monitor) : RunAsync(host.HostId, host.Name, null, true, noKeyboard, monitor);
     }
 
-    private async Task<bool> RunAsync(string hostId, string name, string? code, bool lan, bool noKeyboard, IntPtr monitor)
+    private async Task<bool> RunAsync(string hostId, string name, string? code, bool lan, bool noKeyboard, IntPtr monitor, string? view = null)
     {
         _lastMonitor = monitor;
         CancellationToken ct;
@@ -128,6 +136,7 @@ public sealed class ReceiverController : IDisposable
                 AppVersion = AppInfo.VersionString,
                 Caps = ReceiverCaps.Build(monitor),
                 Quality = "maximum",
+                View = view,
                 Auth = useToken ? new AuthBlock { Mode = "token", Token = saved!.Token }
                     : code != null ? PairAuth(code, link.Fingerprint)
                     : new AuthBlock { Mode = "lan" },

@@ -2,6 +2,20 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); versiones [SemVer](https://semver.org/lang/es/).
 
+## [0.4.0] - 2026-12-11
+
+### Añadido (Windows)
+- **Inicio → «Ver y controlar otra PC»**, como un escritorio remoto: las PCs vinculadas aparecen en tarjetas horizontales con su estado («Encendida · en tu red», «Encendida · por Internet», «Apagada o con DualScreen cerrado»). Un clic muestra la pantalla de esa PC en espejo y se controla desde acá (táctil, lápiz, mouse y teclado).
+- «Usar código»: se elige el equipo de la red, se escribe el código de 6 dígitos de su Conexión y se conecta; queda guardado para el próximo clic, también desde otra red.
+- La conexión como receptor también usa el relé por Internet cuando el equipo no está en la misma red.
+- Menú «⋯» de cada tarjeta: usar como monitor (modo de esa PC), transmitir esta pantalla allá, No molestar, Olvidar.
+
+### Cambiado (Windows)
+- Los ajustes de «Esta PC como monitor» pasaron al final de **Conexión** («Usar este equipo como monitor de otra PC»).
+
+### Protocolo
+- `HELLO.view = "mirror"`: vista espejo solo para esa sesión.
+
 ## [0.3.9] - 2026-12-11
 
 ### Añadido (Android)
