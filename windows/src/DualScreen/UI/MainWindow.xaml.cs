@@ -773,6 +773,11 @@ public partial class MainWindow : Window
 
     private void RefreshSettingsStatus()
     {
+        bool hidden = ((App)Application.Current).IsHidden;
+        HideAppButton.Content = hidden ? "Está oculta" : "Ocultar aplicación";
+        HideAppButton.IsEnabled = !hidden;
+        bool svc = Core.BackgroundService.IsInstalled();
+        ServiceButton.Content = svc ? "Desactivar servicio" : "Activar servicio";
         var st = DriverInstaller.GetStatus();
         bool installed = st != Display.DriverStatus.NotInstalled;
         bool ok = st == Display.DriverStatus.Ok;
@@ -932,6 +937,38 @@ public partial class MainWindow : Window
 
     private void Notify_Click(object sender, RoutedEventArgs e) =>
         SettingsStore.Update(s => s.ShowNotifications = NotifyToggle.IsChecked == true);
+
+    private void HideApp_Click(object sender, RoutedEventArgs e)
+    {
+        var r = MessageBox.Show(this,
+            "DualScreen va a seguir funcionando pero sin icono ni ventana, invisible en la barra de tareas y en Alt+Tab.
+
+" +
+            "Para volver a verla:
+" +
+            "• Ejecutá DualScreen.exe otra vez (no abre otra copia: muestra la que ya está).
+" +
+            "• O presioná Ctrl + Alt + Shift + D.
+
+" +
+            "Para dejar de ocultarla de forma permanente, mostrala con cualquiera de esos métodos y desactivá «Ocultar aplicación» en Configuración.
+
+¿Ocultar ahora?",
+            "Ocultar DualScreen", MessageBoxButton.OKCancel, MessageBoxImage.Information);
+        if (r != MessageBoxResult.OK) return;
+        ((App)Application.Current).SetHidden(true);
+    }
+
+    private async void Service_Click(object sender, RoutedEventArgs e)
+    {
+        bool installed = Core.BackgroundService.IsInstalled();
+        ServiceButton.IsEnabled = false;
+        var (ok, msg) = await Task.Run(() => Core.BackgroundService.RunElevated(installed ? "uninstall" : "install"));
+        ServiceButton.IsEnabled = true;
+        if (!string.IsNullOrWhiteSpace(msg))
+            MessageBox.Show(this, msg, "DualScreen", MessageBoxButton.OK, ok ? MessageBoxImage.Information : MessageBoxImage.Warning);
+        RefreshSettingsStatus();
+    }
 
     private void HostName_LostFocus(object sender, RoutedEventArgs e)
     {

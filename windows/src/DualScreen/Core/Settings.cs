@@ -46,6 +46,9 @@ public sealed class AppSettings
     public bool LanNoCode { get; set; } = true;
     /// <summary>Start in the notification area only; when false the window opens at startup.</summary>
     public bool StartMinimized { get; set; } = true;
+    /// <summary>Hidden mode: no tray icon, no taskbar button, no window on start. Reveal by re-running
+    /// DualScreen.exe or with the secret hotkey (Ctrl+Alt+Shift+D). Keeps running in the background.</summary>
+    public bool Hidden { get; set; } = false;
     /// <summary>Mirror mode source monitor (\\.\DISPLAYn); empty = primary.</summary>
     public string MirrorMonitor { get; set; } = "";
     /// <summary>When this PC is used as a monitor: play the other PC's sound here.</summary>

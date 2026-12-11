@@ -411,7 +411,7 @@
                             </DockPanel></Border>
                             <Border Style="{StaticResource Card}"><DockPanel>
                                 <CheckBox x:Name="NotifyToggle" DockPanel.Dock="Right" Style="{StaticResource ToggleSwitch}" Click="Notify_Click"/>
-                                <TextBlock Text="Mostrar notificaciones" VerticalAlignment="Center"/>
+                                <StackPanel><TextBlock Text="Mostrar notificaciones"/><TextBlock Text="Si lo desactivás, DualScreen no muestra ningún aviso: ni de actualizaciones, ni de conexión, ni de nada." Style="{StaticResource CaptionText}"/></StackPanel>
                             </DockPanel></Border>
                             <Border Style="{StaticResource Card}"><DockPanel>
                                 <CheckBox x:Name="RemoteInputToggle" DockPanel.Dock="Right" Style="{StaticResource ToggleSwitch}" Click="RemoteInput_Click"/>
@@ -420,6 +420,18 @@
                             <Border Style="{StaticResource Card}"><DockPanel>
                                 <TextBox x:Name="HostNameBox" DockPanel.Dock="Right" Width="240" LostFocus="HostName_LostFocus"/>
                                 <StackPanel><TextBlock Text="Nombre de este PC"/><TextBlock Text="Así aparece en el teléfono." Style="{StaticResource CaptionText}"/></StackPanel>
+                            </DockPanel></Border>
+
+                            <TextBlock Text="Privacidad y acceso" Style="{StaticResource SubtitleText}"/>
+                            <Border Style="{StaticResource Card}"><DockPanel>
+                                <Button x:Name="HideAppButton" DockPanel.Dock="Right" Content="Ocultar aplicación" Click="HideApp_Click" VerticalAlignment="Center"/>
+                                <StackPanel><TextBlock Text="Ocultar aplicación"/>
+                                    <TextBlock Text="La app sigue funcionando pero desaparece del área de notificaciones, de la barra de tareas y de Alt+Tab. Para volver a verla, ejecutá DualScreen.exe otra vez o presioná Ctrl+Alt+Shift+D." Style="{StaticResource CaptionText}" TextWrapping="Wrap"/></StackPanel>
+                            </DockPanel></Border>
+                            <Border Style="{StaticResource Card}"><DockPanel>
+                                <Button x:Name="ServiceButton" DockPanel.Dock="Right" Content="Activar servicio" Click="Service_Click" VerticalAlignment="Center"/>
+                                <StackPanel><TextBlock Text="Servicio (opcional): que no se pueda cerrar"/>
+                                    <TextBlock x:Name="ServiceDetail" Text="Hace que DualScreen se abra al iniciar sesión y, si alguien lo cierra o lo mata desde el Administrador de tareas, vuelve a abrirse solo en menos de un minuto. Pide permiso de administrador una vez. No se disfraza: sigue viéndose como «DualScreen»." Style="{StaticResource CaptionText}" TextWrapping="Wrap"/></StackPanel>
                             </DockPanel></Border>
 
                             <TextBlock Text="Red local" Style="{StaticResource SubtitleText}"/>

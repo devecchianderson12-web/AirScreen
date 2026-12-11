@@ -30,6 +30,9 @@ public sealed class TrayIcon : IDisposable
     [DllImport("user32.dll")]
     private static extern bool SetForegroundWindow(IntPtr hWnd);
 
+    /// <summary>Hidden mode hides the notification-area icon entirely.</summary>
+    public bool Visible { get => _icon.Visible; set => _icon.Visible = value; }
+
     public TrayIcon(App app)
     {
         _app = app;
@@ -135,7 +138,7 @@ public sealed class TrayIcon : IDisposable
 
     public void ShowNotification(string title, string text, string? targetPage = null)
     {
-        if (!SettingsStore.Current.ShowNotifications) return;
+        if (!SettingsStore.Current.ShowNotifications || !_icon.Visible) return;
         _balloonTarget = targetPage;
         _icon.ShowBalloonTip(5000, title, text, Forms.ToolTipIcon.None);
     }

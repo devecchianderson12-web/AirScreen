@@ -17,6 +17,10 @@ public static class Program
         if (d >= 0 && d + 1 < args.Length)
             return Display.DriverInstaller.ElevatedMain(args[d + 1]);
 
+        int sv = Array.IndexOf(args, "--service");
+        if (sv >= 0 && sv + 1 < args.Length)
+            return Core.BackgroundService.ElevatedMain(args[sv + 1]);
+
         // Single instance per user session.
         using var mutex = new Mutex(true, @"Local\DualScreen.SingleInstance", out bool first);
         var show = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\DualScreen.Show");
