@@ -295,7 +295,7 @@ class MainActivity : Activity() {
     private fun signature(): String {
         val base = "${page}|${StreamHub.state}|${StreamHub.message}|${StreamHub.hostName}|${pendingRelease?.version}|$updateText|$updateBusy"
         return when (page) {
-            Page.HOME -> base + "|" + Beacons.current().joinToString { it.hostId + it.name } + "|" + store.hosts().joinToString { it.hostId + it.name } +
+            Page.HOME -> base + "|" + Beacons.current().joinToString { it.hostId + it.name } + "|" + store.hosts().joinToString { it.hostId + it.name + it.alias } +
                 "|" + Presence.signature()
             Page.STATS -> base + "|${StreamHub.config?.width}x${StreamHub.config?.height}|${"%.0f".format(StreamHub.fps)}|" +
                 "${StreamHub.latencyMs.toInt()}|${(StreamHub.recvKbps / 500).toInt()}|${StreamHub.hostState?.optString("quality")}"
@@ -380,7 +380,9 @@ class MainActivity : Activity() {
         if (connected) box.addView(Ui.caption(this, "Modo: ${if (cfg!!.mode == "mirror") "espejo" else "pantalla extendida"} · el punto del borde superior derecho de la pantalla abre los ajustes.").apply { setPadding(Ui.dp(context, 2f), Ui.dp(context, 6f), 0, 0) })
     }
 
-    private data class Row(val hostId: String, val name: String, val saved: PairedHost?, val seen: SeenHost?)
+    private data class Row(val hostId: String, val name: String, val saved: PairedHost?, val seen: SeenHost?) {
+        val displayName: String get() = saved?.displayName ?: name
+    }
 
     private fun buildDevices() {
         val box = pageBox
@@ -424,7 +426,7 @@ class MainActivity : Activity() {
                 FrameLayout.LayoutParams(Ui.dp(context, 22f), Ui.dp(context, 22f), Gravity.CENTER))
         }, LinearLayout.LayoutParams(Ui.dp(this@MainActivity, 44f), Ui.dp(this@MainActivity, 44f)).apply { rightMargin = Ui.dp(this@MainActivity, 14f) })
         val texts = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        texts.addView(Ui.body(this, r.name, 16f).apply { setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL)); maxLines = 1 })
+        texts.addView(Ui.body(this, r.displayName, 16f).apply { setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL)); maxLines = 1 })
         texts.addView(LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL; setPadding(0, Ui.dp(context, 3f), 0, 0)
             addView(Ui.dot(context, if (online || connectedHere) R.color.success else R.color.text3, 8f).apply { (layoutParams as LinearLayout.LayoutParams).rightMargin = Ui.dp(context, 6f) })
@@ -453,19 +455,40 @@ class MainActivity : Activity() {
 
     private fun menu(anchor: View, r: Row) {
         val pm = PopupMenu(this, anchor)
-        if (r.seen != null) pm.menu.add(0, 1, 0, "Conectar con código")
-        if (r.saved != null) pm.menu.add(0, 2, 1, "Olvidar")
+        if (r.saved != null) pm.menu.add(0, 3, 0, "Renombrar")
+        if (r.seen != null) pm.menu.add(0, 1, 1, "Conectar con código")
+        if (r.saved != null) pm.menu.add(0, 2, 2, "Olvidar")
         pm.setOnMenuItemClickListener {
             when (it.itemId) {
+                3 -> renameDialog(r)
                 1 -> askCode(r.seen)
                 2 -> AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
-                    .setMessage("¿Olvidar ${r.name}? Para volver a usarla, tocála de nuevo en la lista.")
+                    .setMessage("¿Olvidar ${r.displayName}? Para volver a usarla, tocála de nuevo en la lista.")
                     .setPositiveButton("Olvidar") { _, _ -> store.forget(r.hostId); lastSignature = ""; render() }
                     .setNegativeButton("Cancelar", null).show()
             }
             true
         }
         pm.show()
+    }
+
+    private fun renameDialog(r: Row) {
+        val input = EditText(this).apply {
+            setText(r.saved?.alias ?: "")
+            hint = r.name
+            setSingleLine()
+            filters = arrayOf(android.text.InputFilter.LengthFilter(48))
+            setTextColor(getColor(R.color.text)); setHintTextColor(getColor(R.color.text3))
+        }
+        val pad = Ui.dp(this, 20f)
+        val wrap = FrameLayout(this).apply { setPadding(pad, Ui.dp(context, 6f), pad, 0); addView(input) }
+        AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+            .setTitle("Renombrar ${r.name}")
+            .setMessage("Nombre para mostrar (solo en este teléfono; el nombre real de la PC no cambia). Dejalo vacío para volver al original.")
+            .setView(wrap)
+            .setPositiveButton("Guardar") { _, _ -> store.setAlias(r.hostId, input.text.toString()); lastSignature = ""; render() }
+            .setNegativeButton("Cancelar", null)
+            .show()
     }
 
     private fun buildSettings() {

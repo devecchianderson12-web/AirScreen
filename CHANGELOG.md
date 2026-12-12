@@ -2,6 +2,13 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); versiones [SemVer](https://semver.org/lang/es/).
 
+## [0.4.5] - 2026-12-12
+
+### Añadido
+- **Renombrar dispositivos vinculados** (superficial): podés ponerle un apodo a cada PC o teléfono guardado. Es solo para mostrar en tu equipo; el nombre real de Windows no cambia y por detrás se sigue usando el mismo. Vacío = vuelve al nombre original.
+  - Windows: menú «⋯» de cada PC en Inicio → Renombrar; y botón «Renombrar» junto a «Revocar» en los dispositivos emparejados (Conexión).
+  - Android: menú «⋮» de cada equipo → Renombrar.
+
 ## [0.4.4] - 2026-12-12
 
 ### Cambiado (Android)

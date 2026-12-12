@@ -17,6 +17,9 @@ public sealed class TrustedDevice
     public string DeviceId { get; set; } = "";
     public string Name { get; set; } = "";
     public string Model { get; set; } = "";
+    /// <summary>Cosmetic rename chosen on this PC. Local only: never sent, the real Name stays.</summary>
+    public string Alias { get; set; } = "";
+    public string DisplayName => string.IsNullOrWhiteSpace(Alias) ? Name : Alias;
     /// <summary>SHA-256 of the device token. The token itself is never stored on the PC.</summary>
     public string TokenHash { get; set; } = "";
     public DateTime PairedUtc { get; set; }
@@ -169,6 +172,19 @@ public sealed class PairingService
             SaveDevices();
         }
         return token;
+    }
+
+    /// <summary>Superficial rename of a paired device (alias). Empty clears it.</summary>
+    public void Rename(string deviceId, string alias)
+    {
+        lock (_gate)
+        {
+            var dev = _devices.FirstOrDefault(d => d.DeviceId == deviceId);
+            if (dev == null) return;
+            dev.Alias = alias.Trim();
+            SaveDevices();
+        }
+        Changed?.Invoke();
     }
 
     public void Revoke(string deviceId)

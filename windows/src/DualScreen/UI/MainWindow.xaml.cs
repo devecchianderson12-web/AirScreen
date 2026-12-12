@@ -160,7 +160,7 @@ public partial class MainWindow : Window
         RefreshReceiveStatus();
         RefreshSeenHosts();
         var hosts = ReceiverStore.Hosts;
-        string sig = string.Join("|", hosts.Select(h => $"{h.HostId}:{h.Name}:{h.NoKeyboard}:{h.LastUsedUtc.Ticks}")) + "|" + _rx.Busy
+        string sig = string.Join("|", hosts.Select(h => $"{h.HostId}:{h.DisplayName}:{h.NoKeyboard}:{h.LastUsedUtc.Ticks}")) + "|" + _rx.Busy
                      + "|" + _app.CastingTo + "|" + string.Join(",", _app.CastTargets.Select(t => t.Name));
         if (sig == _savedSignature) return;
         _savedSignature = sig;
@@ -208,7 +208,7 @@ public partial class MainWindow : Window
             var left = new StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal };
             left.Children.Add(new TextBlock { Text = "\uE7F4", Style = (Style)FindResource("Icon"), Margin = new Thickness(0, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center });
             var info = new StackPanel();
-            info.Children.Add(new TextBlock { Text = h.Name, FontWeight = FontWeights.SemiBold });
+            info.Children.Add(new TextBlock { Text = h.DisplayName, FontWeight = FontWeights.SemiBold });
             info.Children.Add(new TextBlock
             {
                 Text = (h.LastUsedUtc > DateTime.MinValue ? $"Último uso {h.LastUsedUtc.ToLocalTime():g}" : "Vinculado") + " · un clic en Iniciar",
@@ -342,7 +342,7 @@ public partial class MainWindow : Window
                 default: dot = (Brush)FindResource("TextTertiaryBrush"); return "Buscando…";
             }
         }
-        string sig = string.Join("|", hosts.Select(h => $"{h.HostId}:{h.Name}:{Status(h, out _)}:{h.NoKeyboard}")) + "|" + _rx.Busy + "|" + _rx.ActiveHostId
+        string sig = string.Join("|", hosts.Select(h => $"{h.HostId}:{h.DisplayName}:{Status(h, out _)}:{h.NoKeyboard}")) + "|" + _rx.Busy + "|" + _rx.ActiveHostId
                      + "|" + string.Join(",", _app.CastTargets.Select(t => t.Name)) + "|" + _app.CastingTo;
         if (!force && sig == _viewSignature) return;
         _viewSignature = sig;
@@ -367,7 +367,7 @@ public partial class MainWindow : Window
                 Style = (Style)FindResource("Card"), Width = 260, Margin = new Thickness(0, 0, 10, 10), Padding = new Thickness(14, 12, 8, 12),
                 Cursor = _rx.Busy ? null : System.Windows.Input.Cursors.Hand,
                 BorderBrush = active ? (Brush)FindResource("AccentBrush") : (Brush)FindResource("SubtleStrokeBrush"),
-                ToolTip = $"Ver y controlar {h.Name}",
+                ToolTip = $"Ver y controlar {h.DisplayName}",
             };
             var grid = new Grid();
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -377,7 +377,7 @@ public partial class MainWindow : Window
             iconBox.Child = new TextBlock { Text = "", Style = (Style)FindResource("Icon"), FontSize = 20, HorizontalAlignment = HorizontalAlignment.Center };
             grid.Children.Add(iconBox);
             var info = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-            info.Children.Add(new TextBlock { Text = h.Name, FontWeight = FontWeights.SemiBold, FontSize = 15, TextTrimming = TextTrimming.CharacterEllipsis });
+            info.Children.Add(new TextBlock { Text = h.DisplayName, FontWeight = FontWeights.SemiBold, FontSize = 15, TextTrimming = TextTrimming.CharacterEllipsis });
             var line = new StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal, Margin = new Thickness(0, 3, 0, 0) };
             line.Children.Add(new System.Windows.Shapes.Ellipse { Width = 8, Height = 8, Fill = dot, Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center });
             line.Children.Add(new TextBlock { Text = active ? "Conectando o en uso" : status, Style = (Style)FindResource("CaptionText"), TextTrimming = TextTrimming.CharacterEllipsis });
@@ -403,6 +403,13 @@ public partial class MainWindow : Window
             var noKb = new MenuItem { Header = h.NoKeyboard ? "No molestar: activado" : "No molestar: desactivado", Tag = "" };
             noKb.Click += (_, _) => ReceiverStore.Update(id, x => x.NoKeyboard = !x.NoKeyboard);
             menu.Items.Add(noKb);
+            var rename = new MenuItem { Header = "Renombrar", Tag = "" };
+            rename.Click += (_, _) =>
+            {
+                string? n = PromptText("Renombrar equipo", $"Nombre para mostrar de «{h.Name}» (solo acá; el nombre real no cambia). Dejalo vacío para volver al original.", h.Alias);
+                if (n != null) { ReceiverStore.Update(id, x => x.Alias = n.Trim()); RefreshViewTiles(force: true); }
+            };
+            menu.Items.Add(rename);
             menu.Items.Add(new Separator());
             var forget = new MenuItem { Header = "Olvidar", Tag = "" };
             forget.Click += (_, _) =>
@@ -433,6 +440,34 @@ public partial class MainWindow : Window
     {
         for (var x = d; x != null; x = VisualTreeHelper.GetParent(x)) if (x == container) return true;
         return false;
+    }
+
+    /// <summary>Small modal text prompt (WPF has no InputBox). Returns the entered text, or null on Cancel.</summary>
+    private string? PromptText(string title, string message, string current)
+    {
+        var dlg = new Window
+        {
+            Title = title, Owner = this, WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            SizeToContent = SizeToContent.Height, Width = 440, ResizeMode = ResizeMode.NoResize,
+            Background = (System.Windows.Media.Brush)FindResource("WindowBrush"), ShowInTaskbar = false,
+        };
+        var panel = new StackPanel { Margin = new Thickness(20) };
+        panel.Children.Add(new TextBlock { Text = message, Style = (Style)FindResource("CaptionText"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 12) });
+        var box = new TextBox { Text = current, MaxLength = 48 };
+        panel.Children.Add(box);
+        var buttons = new StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 16, 0, 0) };
+        var ok = new Button { Content = "Guardar", Style = (Style)FindResource("AccentButton"), MinWidth = 90, IsDefault = true, Margin = new Thickness(0, 0, 8, 0) };
+        var cancel = new Button { Content = "Cancelar", MinWidth = 90, IsCancel = true };
+        bool accepted = false;
+        ok.Click += (_, _) => { accepted = true; dlg.Close(); };
+        cancel.Click += (_, _) => dlg.Close();
+        buttons.Children.Add(ok);
+        buttons.Children.Add(cancel);
+        panel.Children.Add(buttons);
+        dlg.Content = panel;
+        box.Loaded += (_, _) => { box.SelectAll(); box.Focus(); };
+        dlg.ShowDialog();
+        return accepted ? box.Text : null;
     }
 
     private async void ViewPair_Click(object sender, RoutedEventArgs e)
@@ -682,20 +717,30 @@ public partial class MainWindow : Window
         {
             var card = new Border { Style = (Style)FindResource("Card") };
             var dock = new DockPanel();
-            var revoke = new Button { Content = "Revocar", Tag = d.DeviceId };
+            var actions = new StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            string devId = d.DeviceId, devName = d.Name, devAlias = d.Alias;
+            var rename = new Button { Content = "Renombrar", Margin = new Thickness(0, 0, 8, 0) };
+            rename.Click += (_, _) =>
+            {
+                string? n = PromptText("Renombrar dispositivo", $"Nombre para mostrar de «{devName}» (solo acá; el nombre real no cambia). Dejalo vacío para volver al original.", devAlias);
+                if (n != null) _app.Pairing.Rename(devId, n);
+            };
+            actions.Children.Add(rename);
+            var revoke = new Button { Content = "Revocar" };
             revoke.Click += (_, _) =>
             {
-                if (MessageBox.Show(this, $"¿Revocar el acceso de «{d.Name}»? Tendrá que emparejarse de nuevo.", "DualScreen",
+                if (MessageBox.Show(this, $"¿Revocar el acceso de «{devName}»? Tendrá que emparejarse de nuevo.", "DualScreen",
                         MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
-                if (_app.Session?.Hello.DeviceId == d.DeviceId) _app.Disconnect();
-                _app.Pairing.Revoke(d.DeviceId);
+                if (_app.Session?.Hello.DeviceId == devId) _app.Disconnect();
+                _app.Pairing.Revoke(devId);
             };
-            DockPanel.SetDock(revoke, Dock.Right);
-            dock.Children.Add(revoke);
+            actions.Children.Add(revoke);
+            DockPanel.SetDock(actions, Dock.Right);
+            dock.Children.Add(actions);
             var info = new StackPanel();
             var icon = new StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal };
             icon.Children.Add(new TextBlock { Text = "", Style = (Style)FindResource("Icon"), Margin = new Thickness(0, 0, 12, 0) });
-            info.Children.Add(new TextBlock { Text = d.Name });
+            info.Children.Add(new TextBlock { Text = d.DisplayName });
             info.Children.Add(new TextBlock
             {
                 Text = $"{d.Model} · emparejado {d.PairedUtc.ToLocalTime():d} · visto {d.LastSeenUtc.ToLocalTime():g}",

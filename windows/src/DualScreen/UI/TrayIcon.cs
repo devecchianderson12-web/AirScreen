@@ -111,7 +111,7 @@ public sealed class TrayIcon : IDisposable
         _castItem.Visibility = connected ? Visibility.Collapsed : Visibility.Visible;
         var rx = Receiver.ReceiverController.Instance;
         var last = Receiver.ReceiverStore.Hosts.FirstOrDefault();
-        _receiveItem.Header = last != null ? $"Usar como monitor de {last.Name}" : "Usar como monitor de otra PC…";
+        _receiveItem.Header = last != null ? $"Usar como monitor de {last.DisplayName}" : "Usar como monitor de otra PC…";
         _receiveItem.IsEnabled = !rx.Busy;
         _stopReceiveItem.Visibility = rx.Busy ? Visibility.Visible : Visibility.Collapsed;
         string text = connected ? $"DualScreen — conectado a {c.Session!.Hello.DeviceName}" : "DualScreen — esperando un teléfono";

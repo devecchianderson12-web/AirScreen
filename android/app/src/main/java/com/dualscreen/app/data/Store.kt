@@ -26,11 +26,17 @@ data class PairedHost(
     val signalingUrl: String?,
     val tokenEnc: String,
     val lastUsed: Long,
+    /** Cosmetic rename chosen on this phone. Local only: never sent, the real name stays. */
+    val alias: String = "",
 ) {
+    /** What the user sees: the alias if set, otherwise the real Windows name. */
+    val displayName: String get() = alias.ifBlank { name }
+
     fun toJson(): JSONObject = JSONObject()
         .put("hostId", hostId).put("name", name).put("fp", fingerprint)
         .put("addresses", JSONArray(addresses)).put("port", port)
         .put("signaling", signalingUrl ?: "").put("token", tokenEnc).put("lastUsed", lastUsed)
+        .put("alias", alias)
 
     companion object {
         fun fromJson(o: JSONObject) = PairedHost(
@@ -42,6 +48,7 @@ data class PairedHost(
             signalingUrl = o.optString("signaling").ifEmpty { null },
             tokenEnc = o.getString("token"),
             lastUsed = o.optLong("lastUsed"),
+            alias = o.optString("alias"),
         )
     }
 }
@@ -103,6 +110,11 @@ class Store(context: Context) {
     fun saveHost(h: PairedHost) {
         val list = hosts().filter { it.hostId != h.hostId } + h
         prefs.edit().putString("hosts", JSONArray(list.map { it.toJson() }).toString()).apply()
+    }
+
+    /** Superficial rename (alias). Blank clears it. The host keeps its real name and hostId. */
+    fun setAlias(hostId: String, alias: String) {
+        host(hostId)?.let { saveHost(it.copy(alias = alias.trim())) }
     }
 
     fun forget(hostId: String) {

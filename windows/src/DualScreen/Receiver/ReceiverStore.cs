@@ -12,6 +12,10 @@ public sealed class SavedHost
 {
     public string HostId { get; set; } = "";
     public string Name { get; set; } = "";
+    /// <summary>Cosmetic rename chosen by the user. Local only: never sent, the real Name/HostId stay.</summary>
+    public string Alias { get; set; } = "";
+    /// <summary>What the user sees: the alias if set, otherwise the real Windows name.</summary>
+    public string DisplayName => string.IsNullOrWhiteSpace(Alias) ? Name : Alias;
     /// <summary>Pinned SHA-256 of the host certificate.</summary>
     public string Fingerprint { get; set; } = "";
     public List<string> Addresses { get; set; } = new();
