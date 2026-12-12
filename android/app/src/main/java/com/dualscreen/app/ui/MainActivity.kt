@@ -154,7 +154,7 @@ class MainActivity : Activity() {
     /** dualscreen://pair?... links (QR scanned with the system camera) and results from ScanActivity. */
     private fun handleIntent(i: Intent?) {
         val text = i?.dataString ?: i?.getStringExtra(ScanActivity.EXTRA_RESULT) ?: return
-        if (text.startsWith("dualscreen://view")) { openView(i?.data?.getQueryParameter("name")); i?.data = null; return }
+        if (text.startsWith("dualscreen://view")) { openView(i?.data?.getQueryParameter("name"), i?.data?.getQueryParameter("alias")); i?.data = null; return }
         val info = PairInfo.parse(text)
         if (info == null) { toastDialog("El código QR no es de DualScreen."); return }
         connect(Target.Qr(info))
@@ -198,16 +198,24 @@ class MainActivity : Activity() {
         startActivity(Intent(this, DisplayActivity::class.java))
     }
 
-    /** dualscreen://view?name=PC (sent by Lucy: "mostrame la PC"): connect to that PC and show its screen. */
-    private fun openView(name: String?) {
+    /**
+     * dualscreen://view?name=PC&alias=... (Lucy Remota: «mostrame la PC»). [name] is the PC's Windows
+     * name; [alias] the name it has in DualScreen if the user renamed it. Connects straight to that
+     * computer and shows its screen, with no taps.
+     */
+    private fun openView(name: String?, alias: String?) {
         if (StreamHub.state == LinkState.CONNECTED || StreamHub.state == LinkState.CONNECTING) { startActivity(Intent(this, DisplayActivity::class.java)); return }
-        val n = name?.trim()?.lowercase().orEmpty()
-        val h = store.hosts().let { list ->
-            list.firstOrNull { n.isNotEmpty() && it.name.lowercase() == n }
-                ?: list.firstOrNull { n.isNotEmpty() && (it.name.lowercase().contains(n) || n.contains(it.name.lowercase())) }
-        }
+        val wanted = listOfNotNull(name, alias).map { it.trim().lowercase() }.filter { it.isNotEmpty() }
+        val hosts = store.hosts()
+        val h = hosts.firstOrNull { it.name.trim().lowercase() in wanted }
+            ?: hosts.firstOrNull { hn -> wanted.any { w -> hn.name.lowercase().contains(w) || w.contains(hn.name.lowercase()) } }
+            ?: hosts.singleOrNull()
         StreamHub.wantMirror = true
-        if (h != null) connect(Target.Paired(h)) else connectDefault()
+        when {
+            h != null -> connect(Target.Paired(h))
+            hosts.isEmpty() -> { StreamHub.wantMirror = false; toastDialog("Esta computadora todavía no está vinculada en DualScreen. Abrí DualScreen en la PC y escaneá su código QR una vez.") }
+            else -> { StreamHub.wantMirror = false; toastDialog("No encontré «${name ?: alias}» entre las computadoras vinculadas en DualScreen.") }
+        }
     }
 
     /** Big button: connect to the most likely computer (linked and online first). */

@@ -2,6 +2,11 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); versiones [SemVer](https://semver.org/lang/es/).
 
+## [0.4.4] - 2026-12-12
+
+### Cambiado (Android)
+- `dualscreen://view` elige la PC por su **nombre de Windows** (`name`) o por el nombre que tenga en DualScreen (`alias`), y conecta sin tocar nada. Si hay una sola PC vinculada, usa esa. Ya no se conecta a otra PC si no la encuentra: avisa.
+
 ## [0.4.3] - 2026-12-12
 
 ### Añadido (Android)
