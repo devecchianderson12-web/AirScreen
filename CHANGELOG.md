@@ -2,6 +2,11 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); versiones [SemVer](https://semver.org/lang/es/).
 
+## [0.4.3] - 2026-12-12
+
+### Añadido (Android)
+- Enlace `dualscreen://view?name=<PC>`: lo usa **Lucy Remota** («Lucy, mostrame la PC»). Conecta con esa PC vinculada (o con la más probable) y pasa la PC a modo espejo para ver y manejar su pantalla.
+
 ## [0.4.2] - 2026-12-11
 
 ### Corregido (Windows)

@@ -63,6 +63,8 @@ object StreamHub {
     @Volatile var latencyMs = Double.NaN; private set
     /** Settings and options of the PC (HOST_STATE), for the in-stream settings panel. */
     @Volatile var hostState: JSONObject? = null; private set
+    /** Set by the dualscreen://view link (Lucy "mostrame la PC"): switch the PC to mirror once connected. */
+    @Volatile var wantMirror = false
     /** PC pointer position (0..1 over the video), from CURSOR position frames; used by the touchpad mode. */
     @Volatile var cursorX = 0.5f
     @Volatile var cursorY = 0.5f
@@ -425,7 +427,14 @@ object StreamHub {
                         cursorX = (bb.short.toInt() and 0xFFFF) / 65535f
                         cursorY = (bb.short.toInt() and 0xFFFF) / 65535f
                     }
-                    Protocol.HOST_STATE -> { hostState = runCatching { f.json() }.getOrNull(); changed() }
+                    Protocol.HOST_STATE -> {
+                        hostState = runCatching { f.json() }.getOrNull()
+                        if (wantMirror) {
+                            wantMirror = false
+                            if (hostState?.optString("mode") != "mirror") sendHostSettings(JSONObject().put("mode", "mirror"))
+                        }
+                        changed()
+                    }
                     Protocol.STREAM_CONFIG -> {
                         val c = f.json()
                         config = StreamConfig(c.getString("mime"), c.getInt("width"), c.getInt("height"), c.getInt("fps"), c.optString("mode"))

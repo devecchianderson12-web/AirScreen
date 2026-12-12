@@ -38,6 +38,7 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="dualscreen" android:host="pair" />
+                <data android:scheme="dualscreen" android:host="view" />
             </intent-filter>
         </activity>
 

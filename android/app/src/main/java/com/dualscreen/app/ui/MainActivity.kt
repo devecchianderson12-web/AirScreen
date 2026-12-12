@@ -154,6 +154,7 @@ class MainActivity : Activity() {
     /** dualscreen://pair?... links (QR scanned with the system camera) and results from ScanActivity. */
     private fun handleIntent(i: Intent?) {
         val text = i?.dataString ?: i?.getStringExtra(ScanActivity.EXTRA_RESULT) ?: return
+        if (text.startsWith("dualscreen://view")) { openView(i?.data?.getQueryParameter("name")); i?.data = null; return }
         val info = PairInfo.parse(text)
         if (info == null) { toastDialog("El código QR no es de DualScreen."); return }
         connect(Target.Qr(info))
@@ -195,6 +196,18 @@ class MainActivity : Activity() {
     private fun connect(target: Target) {
         StreamHub.connect(this, target)
         startActivity(Intent(this, DisplayActivity::class.java))
+    }
+
+    /** dualscreen://view?name=PC (sent by Lucy: "mostrame la PC"): connect to that PC and show its screen. */
+    private fun openView(name: String?) {
+        if (StreamHub.state == LinkState.CONNECTED || StreamHub.state == LinkState.CONNECTING) { startActivity(Intent(this, DisplayActivity::class.java)); return }
+        val n = name?.trim()?.lowercase().orEmpty()
+        val h = store.hosts().let { list ->
+            list.firstOrNull { n.isNotEmpty() && it.name.lowercase() == n }
+                ?: list.firstOrNull { n.isNotEmpty() && (it.name.lowercase().contains(n) || n.contains(it.name.lowercase())) }
+        }
+        StreamHub.wantMirror = true
+        if (h != null) connect(Target.Paired(h)) else connectDefault()
     }
 
     /** Big button: connect to the most likely computer (linked and online first). */
